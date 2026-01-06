@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Website Pengiriman Barang</title>
+</head>
+<body>
+
+<label>Provinsi Asal</label>
+<select id="originProvince" onchange="loadCity('origin')"></select>
+
+<label>Kota Asal</label>
+<select id="originCity"></select>
+
+<br><br>
+
+<label>Provinsi Tujuan</label>
+<select id="destinationProvince" onchange="loadCity('destination')"></select>
+
+<label>Kota Tujuan</label>
+<select id="destinationCity"></select>
+
+<br><br>
+
+<label>Berat (gram)</label>
+<input type="number" id="weight" value="1000" />
+
+<label>Harga Barang / Makanan</label>
+<input type="number" id="price" value="50000" />
+
+<label>Kurir</label>
+<select id="courier">
+  <option value="jne">JNE</option>
+  <option value="pos">POS</option>
+  <option value="tiki">TIKI</option>
+</select>
+
+<br><br>
+
+<button onclick="cekOngkir()">Cek Ongkir</button>
+<div id="result"></div>
+
+<script>
+const API = "http://localhost:3000/api";
+
+const originProvince = document.getElementById("originProvince");
+const destinationProvince = document.getElementById("destinationProvince");
+const originCity = document.getElementById("originCity");
+const destinationCity = document.getElementById("destinationCity");
+
+async function loadProvince() {
+  try {
+    const res = await fetch(`${API}/province`);
+    const json = await res.json();
+
+    originProvince.innerHTML = "";
+    destinationProvince.innerHTML = "";
+
+    json.data.forEach(p => {
+      originProvince.innerHTML += `<option value="${p.id}">${p.name}</option>`;
+      destinationProvince.innerHTML += `<option value="${p.id}">${p.name}</option>`;
+    });
+
+    loadCity("origin");
+    loadCity("destination");
+
+  } catch (err) {
+    console.error("ERROR LOAD PROVINCE:", err);
+  }
+}
+
+async function loadCity(type) {
+  try {
+    const provId = document.getElementById(type + "Province").value;
+    const citySelect = document.getElementById(type + "City");
+
+    const res = await fetch(`${API}/city/${provId}`);
+    const json = await res.json();
+
+    citySelect.innerHTML = "";
+    json.data.forEach(c => {
+      citySelect.innerHTML += `<option value="${c.id}">${c.name}</option>`;
+    });
+
+  } catch (err) {
+    console.error("ERROR LOAD CITY:", err);
+  }
+}
+
+async function cekOngkir() {
+  const resultDiv = document.getElementById("result");
+  resultDiv.innerHTML = "Loading...";
+
+  const res = await fetch("http://localhost:3000/api/cost", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      origin: originCity.value,
+      destination: destinationCity.value,
+      weight: document.getElementById("weight").value,
+      courier: document.getElementById("courier").value,
+      price: document.getElementById("price").value
+    })
+  });
+
+  const json = await res.json();
+  console.log("ONGKIR RAW:", json);
+
+  if (!json.data || json.data.length === 0) {
+    resultDiv.innerHTML = "Ongkir tidak tersedia";
+    return;
+  }
+
+  let html = "<h3>Hasil Ongkir</h3>";
+
+  json.data.forEach(c => {
+    html += `
+      <div style="border:1px solid #ccc; margin:5px; padding:5px">
+        <b>${c.service}</b> (${c.code.toUpperCase()})<br>
+        Ongkir: Rp ${c.cost.toLocaleString()}<br>
+        Estimasi: ${c.etd}
+      </div>
+    `;
+  });
+
+  resultDiv.innerHTML = html;
+}
+
+
+loadProvince();
+</script>
+
+</body>
+</html>
